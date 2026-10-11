@@ -66,6 +66,10 @@ export default function History({ user }) {
     if (!habit.recurrence.days.includes(date.getDay())) return -1;
 
     const completion = completionByDate.get(formatDate(date));
+    // Limits are pass/fail per day; an unlogged day counts as 0, i.e. within the limit.
+    if (HabitHelper.isLimitHabit(habit)) {
+      return HabitHelper.isDaySuccessful(habit, completion) ? 4 : 0;
+    }
     if (!completion) return 0;
 
     if (habit.type === "counter" || habit.type === "duration") {

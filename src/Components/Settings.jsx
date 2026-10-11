@@ -12,6 +12,8 @@ function toCSV(habits, completions) {
   const header = [
     "habit_name",
     "habit_type",
+    "goal_direction",
+    "target",
     "date",
     "value",
     "text_value",
@@ -22,6 +24,8 @@ function toCSV(habits, completions) {
     return [
       habit ? habit.name : c.habit_id,
       habit ? habit.type : "",
+      habit ? habit.goalDirection : "",
+      habit ? habit.target : "",
       c.date,
       c.value ?? "",
       c.text_value ?? "",

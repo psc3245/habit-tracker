@@ -176,6 +176,11 @@
   text-align: center;
 }
 
+.counter-value--over,
+.duration-value--over {
+  color: var(--danger);
+}
+
 .counter-buttons {
   display: flex;
   gap: 4px;

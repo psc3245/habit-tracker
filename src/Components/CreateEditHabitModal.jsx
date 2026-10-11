@@ -20,6 +20,8 @@ const HABIT_TEMPLATES = [
   { name: "Drink Water", type: "counter", target: "8" },
   { name: "Exercise", type: "checkbox" },
   { name: "Read", type: "duration", target: "20" },
+  { name: "Coffee Limit", type: "counter", target: "2", goalDirection: "at_most" },
+  { name: "Screen Time Limit", type: "duration", target: "60", goalDirection: "at_most" },
   { name: "Meditate", type: "checkbox" },
   { name: "Sleep 8h", type: "checkbox" },
   { name: "Mood Check-in", type: "rating" },
@@ -47,6 +49,7 @@ export default function CreateEditHabitModal({
   const [customTags, setCustomTags] = useState([]);
   const [newTagInput, setNewTagInput] = useState("");
   const [target, setTarget] = useState("");
+  const [goalDirection, setGoalDirection] = useState("at_least");
   const [selectedRecurrence, setSelectedRecurrence] = useState("daily");
   const [interval, setInterval] = useState(1);
   const [recurrenceDays, setRecurrenceDays] = useState([0, 1, 2, 3, 4, 5, 6]);
@@ -83,6 +86,7 @@ export default function CreateEditHabitModal({
     } else {
       setSelectedRecurrence("custom");
     }
+    setGoalDirection(habitInfo.goalDirection ?? "at_least");
     if (habitInfo.habitType !== "checkbox") {
       setTarget(habitInfo.target);
       if (habitInfo.habitType === "slider") {
@@ -111,6 +115,18 @@ export default function CreateEditHabitModal({
 
   if (!isOpen) return null;
 
+  const canLimit = HabitHelper.LIMITABLE_TYPES.includes(habitType);
+  const isLimit = canLimit && goalDirection === "at_most";
+
+  // A limit of 0 is meaningful ("none at all"); a goal needs at least 1.
+  const parseTarget = () => {
+    if (habitType === "slider") return parseInt(sliderMax);
+    if (habitType === "rating") return 5;
+    const n = parseInt(target);
+    if (isLimit) return Number.isNaN(n) || n < 0 ? 0 : n;
+    return n || 1;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!habitName.trim()) return;
@@ -125,12 +141,8 @@ export default function CreateEditHabitModal({
         days: recurrenceDays,
       },
       createdAt: selectedDate,
-      target:
-        habitType === "slider"
-          ? parseInt(sliderMax)
-          : habitType === "rating"
-            ? 5
-            : parseInt(target) || 1,
+      target: parseTarget(),
+      goalDirection: isLimit ? "at_most" : "at_least",
       availableTags: hasTags ? customTags : [],
       sliderMin:
         habitType === "slider"
@@ -189,6 +201,7 @@ export default function CreateEditHabitModal({
     setCustomTags([]);
     setNewTagInput("");
     setTarget("");
+    setGoalDirection("at_least");
     setSelectedRecurrence("daily");
     setInterval(1);
     setRecurrenceDays([0, 1, 2, 3, 4, 5, 6]);
@@ -219,6 +232,7 @@ export default function CreateEditHabitModal({
     setHabitName(template.name);
     setHabitType(template.type);
     setTarget(template.target || "");
+    setGoalDirection(template.goalDirection || "at_least");
   };
 
   const handleToggleArchive = async () => {
@@ -228,12 +242,8 @@ export default function CreateEditHabitModal({
       name: habitName.trim(),
       type: habitType,
       recurrence: { interval, days: recurrenceDays },
-      target:
-        habitType === "slider"
-          ? parseInt(sliderMax)
-          : habitType === "rating"
-            ? 5
-            : parseInt(target) || 1,
+      target: parseTarget(),
+      goalDirection: isLimit ? "at_most" : "at_least",
       availableTags: hasTags ? customTags : [],
       sliderMin:
         habitType === "slider"
@@ -389,9 +399,31 @@ export default function CreateEditHabitModal({
 
             {(habitType === "counter" || habitType === "duration") && (
               <div className="form-group">
+                <div className="goal-direction-toggle" role="radiogroup">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={!isLimit}
+                    className={`goal-direction-option${!isLimit ? " goal-direction-option--active" : ""}`}
+                    onClick={() => setGoalDirection("at_least")}
+                  >
+                    Goal (at least)
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={isLimit}
+                    className={`goal-direction-option${isLimit ? " goal-direction-option--active" : ""}`}
+                    onClick={() => setGoalDirection("at_most")}
+                  >
+                    Limit (at most)
+                  </button>
+                </div>
                 <label htmlFor="daily-requirement">
-                  {habitType === "counter" && "Daily Goal"}
-                  {habitType === "duration" && "Goal (minutes)"}
+                  {habitType === "counter" &&
+                    (isLimit ? "Daily Limit" : "Daily Goal")}
+                  {habitType === "duration" &&
+                    (isLimit ? "Limit (minutes)" : "Goal (minutes)")}
                 </label>
                 <input
                   id="daily-requirement"
@@ -399,16 +431,24 @@ export default function CreateEditHabitModal({
                   value={target}
                   onChange={(e) => setTarget(e.target.value)}
                   placeholder={
-                    habitType === "counter"
-                      ? "e.g., 8 glasses, 10000 steps"
-                      : "e.g., 20 minutes"
+                    isLimit
+                      ? habitType === "counter"
+                        ? "e.g., 2 coffees, 0 cigarettes"
+                        : "e.g., 60 minutes of screen time"
+                      : habitType === "counter"
+                        ? "e.g., 8 glasses, 10000 steps"
+                        : "e.g., 20 minutes"
                   }
                   className="form-input"
                   min="0"
+                  required={isLimit}
                 />
                 <p className="form-hint">
-                  {habitType === "counter" && "How many times per day?"}
-                  {habitType === "duration" && "How many minutes per day?"}
+                  {isLimit
+                    ? `Stay at or under this many ${habitType === "counter" ? "per day" : "minutes per day"}. Days you don't log count as 0.`
+                    : habitType === "counter"
+                      ? "How many times per day?"
+                      : "How many minutes per day?"}
                 </p>
               </div>
             )}

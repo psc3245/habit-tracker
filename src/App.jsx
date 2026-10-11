@@ -56,6 +56,8 @@ export default function App() {
       const incompleteNames = habits
         .filter((h) => !h.archived)
         .filter((h) => h.recurrence.days.includes(today.getDay()))
+        // Limit habits have nothing to "complete", so never nag about them.
+        .filter((h) => !HabitHelper.isLimitHabit(h))
         .filter((h) => !completedIds.has(h.id))
         .map((h) => h.name);
 

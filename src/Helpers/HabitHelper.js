@@ -11,6 +11,33 @@ export const HABIT_TYPE_LABELS = {
   journal: "Journal",
 };
 
+// Only counter/duration habits have a numeric target that can act as a limit.
+export const LIMITABLE_TYPES = ["counter", "duration"];
+
+export function isLimitHabit(habit) {
+  return habit.goalDirection === "at_most" && LIMITABLE_TYPES.includes(habit.type);
+}
+
+// Whether a single day's completion record (or lack of one) meets the habit's goal.
+// Limit habits succeed by default: no record means nothing was logged, i.e. 0.
+export function isDaySuccessful(habit, completion) {
+  if (isLimitHabit(habit)) return Number(completion?.value ?? 0) <= habit.target;
+  if (!completion) return false;
+  switch (habit.type) {
+    case "counter":
+    case "duration":
+      return Number(completion.value ?? 0) >= habit.target;
+    case "slider":
+    case "rating":
+      return completion.value != null;
+    case "shorttext":
+    case "journal":
+      return (completion.text_value ?? "").trim() !== "";
+    default:
+      return true; // checkbox / checknote: a record means it was done
+  }
+}
+
 export function mapHabit(habit) {
     const defaultVal =
       habit.type === "slider"
@@ -18,13 +45,19 @@ export function mapHabit(habit) {
         : habit.type === "rating"
           ? 3
           : 0;
+    const goalDirection = habit.goal_direction ?? "at_least";
 
     return {
       id: habit.habit_id,
       name: habit.name,
       completed: false,
       type: habit.type || "checkbox",
-      target: Number(habit.target) || 1,
+      goalDirection,
+      // A limit of 0 is valid ("none at all"); only goals need a positive target.
+      target:
+        goalDirection === "at_most" && habit.target != null
+          ? Number(habit.target)
+          : Number(habit.target) || 1,
       recurrence: {
         interval: Number(habit.recurrence_interval),
         days: habit.recurrence_days.map(Number),
@@ -58,6 +91,7 @@ export async function onCreateHabit(habit) {
         name: habit.name,
         target: habit.target,
         type: habit.type,
+        goalDirection: habit.goalDirection,
         availableTags: habit.availableTags,
         createdAt: createdAtISO,
         sliderMin: habit.sliderMin,
@@ -115,6 +149,7 @@ export async function onUpdateHabit(habit, habitId) {
         name: habit.name,
         target: habit.target,
         type: habit.type,
+        goalDirection: habit.goalDirection,
         availableTags: habit.availableTags,
         sliderMin: habit.sliderMin,
         colorLow: habit.colorLow,

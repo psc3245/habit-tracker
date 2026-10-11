@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import "../Style/AtAGlance.css";
 import * as CompletionHelper from "../Helpers/CompletionHelper.js";
 import * as HabitHelper from "../Helpers/HabitHelper.js";
+import { isLimitHabit } from "../Helpers/HabitHelper.js";
+import { summarizeRange } from "../Helpers/StreakHelper.js";
 
 const PLACEHOLDER_HABITS = {
   daily: [
@@ -107,74 +109,77 @@ export default function AtAGlance({ user, selectedDate }) {
     return expected;
   };
 
-  const getAverageHabitSummary = (habit, completions) => {
-    if (completions.length === 0) return [0, habit.target];
-    const avgCompletion =
-      completions.reduce((accumulator, completion) => {
-        return (accumulator += Number(completion.value));
-      }, 0) / completions.length;
-    return [avgCompletion, habit.target];
-  };
+  const AVERAGED_TYPES = ["counter", "duration", "slider", "rating"];
+  const formatAvg = (n) => (Number.isInteger(n) ? n : n.toFixed(1));
 
-  const getCompletionRatio = (habit, completions, startDate, endDate) => {
-    const expected = getExpectedCompletions(habit, startDate, endDate);
-    const numCompletions = completions.reduce((accumulator, completion) => {
-      if (habit.type !== "slider")
-        return Number(completion.value) >= habit.target
-          ? accumulator + 1
-          : accumulator;
-      else return completion.value != null ? accumulator + 1 : accumulator;
-    }, 0);
-    return [numCompletions, expected];
-  };
+  // Summarizes the elapsed part of the period (period start through today).
+  const getHabitSummary = (habit, periodStart, periodEnd) => {
+    const end = periodEnd < today ? periodEnd : today;
+    const { scheduledDays, successfulDays, totalValue } = summarizeRange(
+      habit,
+      completions,
+      periodStart,
+      end,
+    );
+    const summary = { completionRatio: [successfulDays, scheduledDays] };
 
-  const getHabitSummary = (habit, startDate, endDate) => {
-    const habitCompletions = completions.filter((c) => c.habit_id === habit.id);
-    if (habit.type === "checkbox") {
-      return {
-        completionRatio: [
-          habitCompletions.length,
-          getExpectedCompletions(habit, startDate, endDate),
-        ],
-      };
-    } else {
-      return {
-        avgToTargetRatio: getAverageHabitSummary(habit, habitCompletions),
-        completionRatio: getCompletionRatio(
-          habit,
-          habitCompletions,
-          startDate,
-          endDate,
-        ),
-      };
+    if (isLimitHabit(habit)) {
+      // Average per scheduled day, counting unlogged days as 0.
+      summary.avgToTargetRatio = [
+        scheduledDays > 0 ? totalValue / scheduledDays : 0,
+        habit.target,
+      ];
+    } else if (AVERAGED_TYPES.includes(habit.type)) {
+      // Average across the days actually logged.
+      const logged = completions.filter(
+        (c) => c.habit_id === habit.id && c.value != null,
+      );
+      summary.avgToTargetRatio = [
+        logged.length > 0
+          ? logged.reduce((acc, c) => acc + Number(c.value), 0) / logged.length
+          : 0,
+        habit.target,
+      ];
     }
+    return summary;
   };
 
-  const renderHabitRow = (habit, habitSummary, remainingCompletions) => (
-    <div key={habit.id} className="glance-habit-row">
-      <span className="glance-habit-name">{habit.name}</span>
-      <div className="glance-habit-stats">
-        <span className="glance-ratio">
-          completed {habitSummary.completionRatio[0]} /{" "}
-          {habitSummary.completionRatio[1]} times
+  const renderHabitRow = (habit, habitSummary, remainingCompletions) => {
+    const limit = isLimitHabit(habit);
+    const unit = habit.type === "duration" ? " min" : "";
+    const period = timeframe === "weekly" ? "week" : "month";
+    return (
+      <div key={habit.id} className="glance-habit-row">
+        <span className="glance-habit-name">
+          {habit.name}
+          {limit && <span className="glance-limit-tag">limit</span>}
         </span>
-        {habitSummary.avgToTargetRatio && (
-          <>
-            <span className="glance-stats-divider">|</span>
-            <span className="glance-avg">
-              avg: {habitSummary.avgToTargetRatio[0]} /{" "}
-              {habitSummary.avgToTargetRatio[1]}
-            </span>
-          </>
-        )}
-        <span className="glance-stats-divider">|</span>
-        <span className="glance-ratio">
-          {remainingCompletions} left this{" "}
-          {timeframe === "weekly" ? "week" : "month"}
-        </span>
+        <div className="glance-habit-stats">
+          <span className="glance-ratio">
+            {limit ? "within limit" : "completed"}{" "}
+            {habitSummary.completionRatio[0]} /{" "}
+            {habitSummary.completionRatio[1]} {limit ? "days" : "times"}
+          </span>
+          {habitSummary.avgToTargetRatio && (
+            <>
+              <span className="glance-stats-divider">|</span>
+              <span className="glance-avg">
+                {limit
+                  ? `avg ${formatAvg(habitSummary.avgToTargetRatio[0])}${unit}/day (max ${habitSummary.avgToTargetRatio[1]}${unit})`
+                  : `avg: ${formatAvg(habitSummary.avgToTargetRatio[0])} / ${habitSummary.avgToTargetRatio[1]}`}
+              </span>
+            </>
+          )}
+          <span className="glance-stats-divider">|</span>
+          <span className="glance-ratio">
+            {remainingCompletions}
+            {limit ? (remainingCompletions === 1 ? " day" : " days") : ""} left
+            this {period}
+          </span>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   const renderPlaceholderRow = (item) => (
     <div key={item.habit.id} className="glance-habit-row">
@@ -214,8 +219,12 @@ export default function AtAGlance({ user, selectedDate }) {
           <p className="glance-empty">{emptyMessage}</p>
         ) : (
           habitList.map((habit) => {
-            const habitSummary = getHabitSummary(habit, startDate, today);
-            const remainingCompletions = getExpectedCompletions(habit, today, endDate);
+            const habitSummary = getHabitSummary(habit, startDate, endDate);
+            const remainingCompletions = getExpectedCompletions(
+              habit,
+              today > startDate ? today : startDate,
+              endDate,
+            );
             return renderHabitRow(habit, habitSummary, remainingCompletions);
           })
         )

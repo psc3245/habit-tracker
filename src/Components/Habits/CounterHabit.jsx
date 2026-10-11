@@ -5,6 +5,7 @@ export default function CounterHabit({
   name,
   value = 0,
   target,
+  goalDirection = "at_least",
   hasTags,
   tag,
   availableTags,
@@ -19,6 +20,7 @@ export default function CounterHabit({
     name,
     habitType : "counter",
     target,
+    goalDirection,
     hasTags,
     availableTags,
   recurrence,
@@ -34,7 +36,8 @@ export default function CounterHabit({
     }
   };
 
-  const progress = target ? Math.min((value / target) * 100, 100) : 0;
+  const isLimit = goalDirection === "at_most";
+  const overLimit = isLimit && value > target;
 
   return (
     <div className="habit-container">
@@ -59,8 +62,11 @@ export default function CounterHabit({
         )}
 
         <div className="counter-display-group">
-          <span className="counter-value">
-            {value} / {target}
+          <span
+            className={`counter-value${overLimit ? " counter-value--over" : ""}`}
+            title={isLimit ? `Limit: at most ${target}` : undefined}
+          >
+            {value} / {isLimit ? "max " : ""}{target}
           </span>
           <div className="counter-buttons">
             <button className="counter-btn" onClick={decrement}>

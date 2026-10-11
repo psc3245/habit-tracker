@@ -419,3 +419,30 @@
   background-color: var(--danger);
   color: #fff;
 }
+
+.goal-direction-toggle {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  margin-bottom: 10px;
+  border-radius: 999px;
+  border: 1px solid var(--input-border);
+  background: var(--input-bg);
+}
+
+.goal-direction-option {
+  border: none;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  background: transparent;
+  cursor: pointer;
+}
+
+.goal-direction-option--active {
+  color: var(--ink-on-accent);
+  background: var(--accent);
+}

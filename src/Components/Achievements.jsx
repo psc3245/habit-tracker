@@ -131,18 +131,26 @@ export default function Achievements({ user }) {
       d.setDate(d.getDate() - i);
       return d;
     });
-    const completionDatesByHabit = {};
+    const completionsByHabit = {};
     habits.forEach((habit) => {
-      completionDatesByHabit[habit.id] = new Set(
-        completions.filter((c) => c.habit_id === habit.id).map((c) => c.date),
+      completionsByHabit[habit.id] = new Map(
+        completions
+          .filter((c) => c.habit_id === habit.id)
+          .map((c) => [c.date, c]),
       );
     });
+    const metGoalOn = (habit, day) => {
+      const completion = completionsByHabit[habit.id]?.get(formatDate(day));
+      return HabitHelper.isLimitHabit(habit)
+        ? HabitHelper.isDaySuccessful(habit, completion)
+        : completion != null;
+    };
     const perfectWeek =
       habits.length > 0 &&
       last7.every((day) =>
         habits
           .filter((h) => !h.archived && h.recurrence.days.includes(day.getDay()))
-          .every((h) => completionDatesByHabit[h.id]?.has(formatDate(day))),
+          .every((h) => metGoalOn(h, day)),
       );
 
     return {

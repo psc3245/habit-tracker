@@ -6,6 +6,7 @@ export default function DurationHabit({
   name,
   value = 0,
   target,
+  goalDirection = "at_least",
   hasTags,
   tag,
   availableTags,
@@ -20,6 +21,7 @@ export default function DurationHabit({
     name,
     habitType : "duration",
     target,
+    goalDirection,
     hasTags,
     availableTags,
   recurrence,
@@ -43,7 +45,8 @@ export default function DurationHabit({
     setIsEditing(false);
   };
 
-  const progress = target ? Math.min((value / target) * 100, 100) : 0;
+  const isLimit = goalDirection === "at_most";
+  const overLimit = isLimit && value > target;
 
   return (
     <div className="habit-container">
@@ -87,8 +90,11 @@ export default function DurationHabit({
           </div>
         ) : (
           <div className="duration-display-group">
-            <span className="duration-value">
-              {value} / {target} min
+            <span
+              className={`duration-value${overLimit ? " duration-value--over" : ""}`}
+              title={isLimit ? `Limit: at most ${target} min` : undefined}
+            >
+              {value} / {isLimit ? "max " : ""}{target} min
             </span>
             <button
               className="duration-edit-btn"

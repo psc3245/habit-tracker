@@ -5,7 +5,7 @@ import "../Style/HabitsPage.css";
 import Calendar from "./Calendar.jsx";
 import * as CompletionHelper from "../Helpers/CompletionHelper.js";
 import * as HabitHelper from "../Helpers/HabitHelper.js";
-import { HABIT_TYPE_LABELS } from "../Helpers/HabitHelper.js";
+import { HABIT_TYPE_LABELS, isLimitHabit } from "../Helpers/HabitHelper.js";
 import { findStreaks, formatDate } from "../Helpers/StreakHelper.js";
 
 export default function HabitsPage({
@@ -102,7 +102,11 @@ export default function HabitsPage({
       if (habitId !== String(habit.id)) return;
       const dateKey = formatDate(new Date(update.date));
       if (update.action === "create") {
-        merged.set(dateKey, { habit_id: habit.id, date: dateKey });
+        merged.set(dateKey, {
+          habit_id: habit.id,
+          date: dateKey,
+          value: update.value,
+        });
       } else {
         merged.delete(dateKey);
       }
@@ -282,6 +286,9 @@ export default function HabitsPage({
 
             if (habit.type === "checkbox" || habit.type === "checknote") {
               isCompleted = true;
+            } else if (isLimitHabit(habit)) {
+              // Limits aren't "completed" (no celebration); over-limit is shown separately.
+              isCompleted = false;
             } else if (habit.type === "counter" || habit.type === "duration") {
               isCompleted = (completion.value ?? 0) >= habit.target;
             } else if (habit.type === "slider" || habit.type === "rating") {
@@ -477,7 +484,8 @@ export default function HabitsPage({
                 tag={habit.selectedTag}
                 availableTags={habit.availableTags}
                 value={habit.value || 0}
-                target={habit.target || 1}
+                target={habit.target ?? 1}
+                goalDirection={habit.goalDirection}
                 recurrence={habit.recurrence}
                 streak={getStreakForHabit(habit)}
                 archived={habit.archived}
